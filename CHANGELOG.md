@@ -6,6 +6,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **`victron_system_overview` pairs every value with the right heading again.**
+  Over Modbus, `VictronModbusClient.readRegisters` sorted the requested registers
+  by address and returned the results in that sorted order, while tools map
+  results back to their input by index. `victron_system_overview` requests its
+  registers out of address order, so each group heading was shown with another
+  group's values (e.g. "Battery" listed PV AC-coupled power, "Grid" the battery
+  values), in both the text and `structuredContent.readings[].group`.
+  `readRegisters` still reads in address-sorted batches but now returns results
+  in the order requested (MQTT already did). A batch that fails part-way no
+  longer yields duplicate entries either.
+- **`victron_gx_info` shows the host and port it actually used.** It printed the
+  raw `host`/`port` arguments, so with the `VICTRON_HOST` /
+  `VICTRON_MODBUS_PORT` fallback the Connection section read "undefined". It now
+  prints the resolved connection parameters (MQTT port when `transport=mqtt`).
+- Regression tests for both in `tests/overview-gxinfo.test.ts` (simulator).
+
 ## [1.5.0] - 2026-08-14
 
 ### Fixed

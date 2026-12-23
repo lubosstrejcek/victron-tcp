@@ -74,8 +74,13 @@ export class VictronModbusClient {
     return result;
   }
 
+  /**
+   * Reads the given registers in address-sorted batches, but returns the
+   * results in the same order as `registers`: callers pair results with their
+   * input by index.
+   */
   async readRegisters(registers: RegisterDefinition[]): Promise<RegisterReadResult[]> {
-    const results: RegisterReadResult[] = [];
+    const byRegister = new Map<RegisterDefinition, RegisterReadResult>();
 
     const sorted = [...registers].sort((a, b) => a.address - b.address);
     const batches = groupIntoBatches(sorted);
@@ -107,14 +112,14 @@ export class VictronModbusClient {
             result.enumLabel = reg.enumValues[value] ?? `Unknown (${value})`;
           }
 
-          results.push(result);
+          byRegister.set(reg, result);
         }
       } catch {
         for (const reg of batch) {
           try {
-            results.push(await this.readRegister(reg));
+            byRegister.set(reg, await this.readRegister(reg));
           } catch {
-            results.push({
+            byRegister.set(reg, {
               name: reg.name,
               description: reg.description,
               rawValue: 0,
@@ -126,7 +131,7 @@ export class VictronModbusClient {
       }
     }
 
-    return results;
+    return registers.map(reg => byRegister.get(reg)!);
   }
 
   async close(): Promise<void> {
