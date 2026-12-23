@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `.github/workflows/publish.yml`: publishes to npm from a GitHub release (or by hand
+  for an existing tag) with npm trusted publishing (OIDC), no npm token. Checks that
+  the tag matches `package.json`, builds and runs the tests and smoke test first.
+  Setup steps in the README under **Releasing**.
+
 ## [1.5.1] - 2026-12-23
 
 ### Fixed
