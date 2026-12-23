@@ -69,3 +69,7 @@ Regenerating runtime data via `npm run convert` has sharp edges: `xlsx` is not a
 - TypeScript strict mode; typed interfaces over `any`. Keep `.js` import extensions.
 - Errors flow through `errorResult()`, which calls `enrichErrorMessage()` to turn raw socket errors (ECONNREFUSED, ETIMEDOUT, …) into actionable hints so the LLM can self-correct. Add new error mappings there, not in individual tools.
 - Comments explain *why* (e.g. the `maxGap=0` rationale), not *what*.
+
+## Releasing
+
+npm releases come from `.github/workflows/publish.yml` (npm trusted publishing, OIDC): publish a GitHub release `vX.Y.Z` matching `package.json` and the workflow publishes it. No npm token anywhere. Details in README → **Releasing**.
