@@ -42,8 +42,8 @@ export function registerGxInfoTools(server: McpServer): void {
         const lines: string[] = ['# GX Device Info\n'];
 
         lines.push('## Connection');
-        lines.push(`- **IP Address**: ${host}`);
-        lines.push(`- **Modbus TCP Port**: ${port}`);
+        lines.push(`- **IP Address**: ${params.host}`);
+        lines.push(`- **${params.transport === 'mqtt' ? 'MQTT Port' : 'Modbus TCP Port'}**: ${params.port}`);
         lines.push('');
 
         const group = (label: string, addresses: number[]): void => {
