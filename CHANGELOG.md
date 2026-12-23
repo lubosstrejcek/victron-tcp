@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-23
+
 ### Fixed
 - **`victron_system_overview` pairs every value with the right heading again.**
   Over Modbus, `VictronModbusClient.readRegisters` sorted the requested registers
@@ -22,6 +24,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `VICTRON_MODBUS_PORT` fallback the Connection section read "undefined". It now
   prints the resolved connection parameters (MQTT port when `transport=mqtt`).
 - Regression tests for both in `tests/overview-gxinfo.test.ts` (simulator).
+
+### Changed
+- Dependencies refreshed within semver ranges, including `hono` 4.13.28,
+  `cross-spawn` 7.1.2, `ws` 8.23.2 and transitive bumps that resolve
+  `npm audit` advisories.
+- README: Buy Me a Coffee link (`FUNDING.yml`).
 
 ## [1.5.0] - 2026-08-14
 
