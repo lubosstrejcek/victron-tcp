@@ -278,6 +278,10 @@ For Claude Desktop specifically, MCP server logs land in `~/Library/Logs/Claude/
 - [Venus OS](https://github.com/victronenergy/venus) | [MQTT docs](https://github.com/victronenergy/dbus-mqtt)
 - [VRM API](https://vrm-api-docs.victronenergy.com/) | [MCP Protocol](https://modelcontextprotocol.io)
 
+## Support
+
+If this project saves you time, you can support its development with a coffee: [buymeacoffee.com/lubosstrejcek](https://buymeacoffee.com/lubosstrejcek).
+
 ## License
 
 MIT
