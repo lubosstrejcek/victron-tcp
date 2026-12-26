@@ -1,12 +1,21 @@
 import { z } from 'zod';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { RegisterReadResult } from '../modbus/types.js';
-import type { ConnectionParams } from '../transport.js';
+import type { ConnectionParams, DeviceReadResult } from '../transport.js';
 import { config } from '../config.js';
 
 export const hostSchema = z.string().min(1).optional().describe('GX device IP address or hostname. Defaults to VICTRON_HOST env var.');
 export const portSchema = z.number().int().min(1).max(65535).optional().describe('Modbus TCP port. Defaults to VICTRON_MODBUS_PORT env var or 502.');
 export const unitIdSchema = z.number().int().min(0).max(247).describe('Modbus unit ID');
+/**
+ * Optional unit ID for a device tool. When omitted, the tool tries its usual
+ * unit ID first and then probes for the device (see readDevice in transport.ts).
+ */
+export function deviceUnitIdSchema(defaultUnitId: number, what: string) {
+  return unitIdSchema.optional().describe(
+    `Modbus unit ID for ${what}. Omit it: the tool tries ${defaultUnitId} and, if no such device answers there, finds the unit ID itself.`,
+  );
+}
 export const addressSchema = z.number().int().min(0).max(65535).describe('Starting register address');
 export const countSchema = z.number().int().min(1).max(125).default(1).describe('Number of registers (words) to read');
 
@@ -52,6 +61,8 @@ export function buildConnectionParams(input: {
   mqttPort?: number;
   portalId?: string;
   deviceInstance?: string | number;
+  /** The tool's usual unit ID; used, with auto-detection, when unitId is omitted. */
+  defaultUnitId?: number;
 }): ConnectionParams {
   const transport = input.transport ?? config.transport;
 
@@ -63,7 +74,10 @@ export function buildConnectionParams(input: {
 
     const portalId = input.portalId ?? config.portalId;
     if (!portalId) {
-      throw new Error('Portal ID is required for MQTT. Provide portalId, set VICTRON_PORTAL_ID env var, or run victron_mqtt_discover first.');
+      const configured = config.transport === 'mqtt'
+        ? ''
+        : ' This server is configured for Modbus TCP: omit "transport" to read over Modbus instead.';
+      throw new Error(`Portal ID is required for MQTT. Provide portalId, set VICTRON_PORTAL_ID env var, or run victron_mqtt_discover first.${configured}`);
     }
 
     return {
@@ -80,30 +94,67 @@ export function buildConnectionParams(input: {
     throw new Error('Host is required. Provide host or set VICTRON_HOST env var.');
   }
 
+  const autoUnitId = input.unitId === undefined && input.defaultUnitId !== undefined;
   return {
     transport: 'modbus',
     host,
     port: input.port ?? config.modbusPort,
-    unitId: input.unitId ?? config.unitId ?? 100,
+    unitId: input.unitId ?? input.defaultUnitId ?? config.unitId ?? 100,
+    ...(autoUnitId ? { autoUnitId: true } : {}),
   };
 }
 
-export function formatResults(title: string, results: RegisterReadResult[]): CallToolResult {
+const READ_ERROR = 'Error reading register';
+
+export function formatResults(
+  title: string,
+  results: RegisterReadResult[],
+  meta?: Pick<DeviceReadResult, 'unitId' | 'autoDetected' | 'requestedUnitId' | 'service'>,
+): CallToolResult {
+  const failed = results.filter(r => r.value === READ_ERROR).length;
+
+  // Every read failed: no device of this kind answers on that unit ID. Say so
+  // as an error, instead of a list of "Error reading register" values that
+  // reads like data.
+  if (results.length > 0 && failed === results.length) {
+    const where = meta?.unitId !== undefined ? ` on Modbus unit ID ${meta.unitId}` : '';
+    return {
+      content: [{
+        type: 'text',
+        text: `Error: ${title}: none of the ${results.length} registers could be read${where}. ` +
+          `No ${meta?.service ?? 'such'} device answers there. ` +
+          'Run victron_discover to list the devices and their unit IDs, then pass unitId.',
+      }],
+      isError: true,
+    };
+  }
+
   const lines: string[] = [`# ${title}\n`];
+  if (meta?.autoDetected) {
+    lines.push(`_Unit ID ${meta.unitId} (found automatically; nothing answered on ${meta.requestedUnitId})._\n`);
+  }
+  const headerLines = lines.length;
 
   for (const result of results) {
-    if (result.value === 'Not available' || result.value === 'Error reading register') continue;
+    if (result.value === 'Not available' || result.value === READ_ERROR) continue;
     const val = result.enumLabel ?? `${result.value}${result.unit ? ' ' + result.unit : ''}`;
     lines.push(`- **${result.description}**: ${val}`);
   }
 
-  if (lines.length === 1) {
+  if (lines.length === headerLines) {
     lines.push('No data available. The device may be disconnected or the unit ID may be incorrect.');
+  }
+
+  if (failed > 0) {
+    lines.push(`\n${failed} of ${results.length} registers could not be read and are left out.`);
   }
 
   return {
     content: [{ type: 'text', text: lines.join('\n') }],
-    structuredContent: { readings: results },
+    structuredContent: {
+      readings: results,
+      ...(meta?.unitId !== undefined ? { unitId: meta.unitId } : {}),
+    },
   };
 }
 
@@ -115,7 +166,7 @@ function enrichErrorMessage(message: string): string {
       return `${message}\n\nEnsure Modbus TCP is enabled on the GX device: Settings → Services → Modbus TCP.`;
     }
     if (port === '1883') {
-      return `${message}\n\nMQTT should be enabled by default on Venus OS. Check that the GX device is reachable and no firewall is blocking port 1883.`;
+      return `${message}\n\nThe GX refused MQTT on port 1883. Its local MQTT broker is off unless enabled: Settings → Integrations → MQTT Access (Settings → Services on older Venus OS); plain port 1883 may also need a less strict Local network security profile. Or use transport "modbus" if Modbus TCP is enabled.`;
     }
     return `${message}\n\nConnection refused. Verify the host IP and that the target service is running.`;
   }
@@ -129,7 +180,7 @@ function enrichErrorMessage(message: string): string {
   }
 
   if (message.includes('Portal ID discovery timeout')) {
-    return `${message}\n\nNo MQTT data received. Verify the host has an MQTT broker running (default on Venus OS) and the port is correct.`;
+    return `${message}\n\nNo MQTT data received. Verify that MQTT Access is enabled on the GX (Settings → Integrations, or Settings → Services on older Venus OS) and that the port is correct.`;
   }
 
   return message;

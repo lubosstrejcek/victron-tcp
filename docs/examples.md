@@ -118,7 +118,7 @@ GX at 192.168.1.50, grid meter unit 30.
 ```
 
 **What the AI will do:**
-1. Call `victron_grid_status` with unitId 30
+1. Call `victron_grid_status` without unitId (the tool finds the grid meter; a VE.Can meter with instance 0 answers on unit 100)
 2. Read per-phase power (L1/L2/L3), voltage, current, frequency, and energy counters
 3. Calculate total grid power and indicate import vs export
 

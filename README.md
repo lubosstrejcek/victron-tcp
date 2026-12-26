@@ -72,7 +72,7 @@ It will scan your network, test connectivity, and generate the config for you.
 ### Requirements
 
 - **Victron GX device** on your local network (Ekrano, Cerbo, Venus GX, etc.)
-- **MQTT** (enabled by default on Venus OS) or **Modbus TCP** (Settings → Services → Modbus TCP)
+- **MQTT** (Settings → Integrations → MQTT Access; on some GX devices it is off) or **Modbus TCP** (Settings → Integrations → Modbus TCP). Older Venus OS has both under Settings → Services.
 - **Node.js 18+**
 
 ---

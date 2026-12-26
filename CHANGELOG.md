@@ -6,6 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- **Device tools find the device when `unitId` is omitted.** The tool defaults
+  (grid 30, PV inverter 31, …) often do not match a real GX: on an Ekrano GX the
+  VE.Can grid meter (instance 0) answers on unit 100 and a Fronius on unit 20.
+  With `unitId` omitted, a device tool now tries its default and, if nothing
+  answers there, probes for the device (a full 0–247 sweep takes ~0.4 s on a
+  GX) and says which unit ID it used. An explicit `unitId` is used as given.
+- **A device that does not answer is an error, not data.** When every register
+  failed, tools returned `"Error reading register"` as each value with
+  `isError` unset. They now return `isError` with the unit ID tried and a pointer
+  to `victron_discover`; when only some registers fail, the text says how many.
+  `structuredContent` carries the `unitId` the readings came from.
+- **`victron_discover` lists devices on unit 100 besides the system service.**
+  Unit 100 (and 0) reach instance 0 of every service, so a VE.Can grid meter was
+  never listed. It now probes all services there and leaves out unit 0 duplicates.
+- **MQTT errors no longer claim MQTT is on by default.** A refused port 1883 now
+  points to MQTT Access in the GX settings or to `transport: "modbus"`, and the
+  "Portal ID is required" error says when the server is configured for Modbus.
+  README and FAQ no longer say MQTT needs no setup.
+
 ### Added
 - `.github/workflows/publish.yml`: publishes to npm from a GitHub release (or by hand
   for an existing tag) with npm trusted publishing (OIDC), no npm token. Checks that
