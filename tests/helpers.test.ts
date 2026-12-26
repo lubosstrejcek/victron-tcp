@@ -76,7 +76,7 @@ describe('errorResult', () => {
   it('enriches Portal ID discovery timeout', () => {
     const result = errorResult(new Error('Portal ID discovery timeout — no MQTT data received'));
     const text = (result.content[0] as { text: string }).text;
-    expect(text).toContain('MQTT broker');
+    expect(text).toContain('MQTT Access');
   });
 
   it('does not enrich unknown errors', () => {

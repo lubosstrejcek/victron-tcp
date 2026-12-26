@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { tankRegisters } from '../registers/index.js';
-import { readDeviceRegisters } from '../transport.js';
-import { hostSchema, portSchema, unitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
+import { readDevice } from '../transport.js';
+import { hostSchema, portSchema, deviceUnitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
 import { outputSchemas } from './output_schemas.js';
 
 export function registerTankTools(server: McpServer): void {
@@ -13,7 +13,7 @@ export function registerTankTools(server: McpServer): void {
       inputSchema: {
         host: hostSchema,
         port: portSchema,
-        unitId: unitIdSchema.default(20).describe('Modbus unit ID for the tank sensor'),
+        unitId: deviceUnitIdSchema(20, 'the tank sensor'),
         ...transportInputSchema,
       },
       outputSchema: outputSchemas.readings,
@@ -21,9 +21,9 @@ export function registerTankTools(server: McpServer): void {
     },
     async ({ host, port, unitId, transport, mqttHost, mqttPort, portalId, deviceInstance }) => {
       try {
-        const params = buildConnectionParams({ transport, host, port, unitId, mqttHost, mqttPort, portalId, deviceInstance });
-        const results = await readDeviceRegisters(params, tankRegisters.service, tankRegisters.registers);
-        return formatResults('Tank Sensor Status', results);
+        const params = buildConnectionParams({ transport, host, port, unitId, defaultUnitId: 20, mqttHost, mqttPort, portalId, deviceInstance });
+        const read = await readDevice(params, tankRegisters.service, tankRegisters.registers);
+        return formatResults('Tank Sensor Status', read.results, read);
       } catch (error) {
         return errorResult(error);
       }

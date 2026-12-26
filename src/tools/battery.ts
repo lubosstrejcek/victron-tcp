@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { batteryRegisters } from '../registers/index.js';
-import { readDeviceRegisters } from '../transport.js';
-import { hostSchema, portSchema, unitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
+import { readDevice } from '../transport.js';
+import { hostSchema, portSchema, deviceUnitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
 import { outputSchemas } from './output_schemas.js';
 
 export function registerBatteryTools(server: McpServer): void {
@@ -13,7 +13,7 @@ export function registerBatteryTools(server: McpServer): void {
       inputSchema: {
         host: hostSchema,
         port: portSchema,
-        unitId: unitIdSchema.default(247).describe('Modbus unit ID for the battery monitor'),
+        unitId: deviceUnitIdSchema(247, 'the battery monitor'),
         ...transportInputSchema,
       },
       outputSchema: outputSchemas.readings,
@@ -21,9 +21,9 @@ export function registerBatteryTools(server: McpServer): void {
     },
     async ({ host, port, unitId, transport, mqttHost, mqttPort, portalId, deviceInstance }) => {
       try {
-        const params = buildConnectionParams({ transport, host, port, unitId, mqttHost, mqttPort, portalId, deviceInstance });
-        const results = await readDeviceRegisters(params, batteryRegisters.service, batteryRegisters.registers);
-        return formatResults('Battery Monitor Status', results);
+        const params = buildConnectionParams({ transport, host, port, unitId, defaultUnitId: 247, mqttHost, mqttPort, portalId, deviceInstance });
+        const read = await readDevice(params, batteryRegisters.service, batteryRegisters.registers);
+        return formatResults('Battery Monitor Status', read.results, read);
       } catch (error) {
         return errorResult(error);
       }

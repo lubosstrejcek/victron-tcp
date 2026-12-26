@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { allCategories } from '../registers/index.js';
-import { readDeviceRegisters } from '../transport.js';
+import { readDevice } from '../transport.js';
 import { hostSchema, portSchema, unitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
 import { outputSchemas } from './output_schemas.js';
 
@@ -15,7 +15,7 @@ export function registerCategoryTools(server: McpServer): void {
         host: hostSchema,
         port: portSchema,
         category: z.string().min(1).describe('Device category service name (e.g. "digitalinput", "genset", "pvinverter", "settings", "gps"). Partial match supported — you can use just the short name without the "com.victronenergy." prefix.'),
-        unitId: unitIdSchema.optional().describe('Modbus unit ID. If omitted, uses the default unit ID for the category.'),
+        unitId: unitIdSchema.optional().describe('Modbus unit ID. Omit it: the tool tries the default unit ID for the category and, if no such device answers there, finds the unit ID itself.'),
         ...transportInputSchema,
       },
       outputSchema: outputSchemas.category,
@@ -42,12 +42,10 @@ export function registerCategoryTools(server: McpServer): void {
         };
       }
 
-      const effectiveUnitId = unitId ?? found.defaultUnitId;
-
       try {
-        const params = buildConnectionParams({ transport, host, port, unitId: effectiveUnitId, mqttHost, mqttPort, portalId, deviceInstance });
-        const results = await readDeviceRegisters(params, found.service, found.registers);
-        return formatResults(`${found.description} (${found.service})`, results);
+        const params = buildConnectionParams({ transport, host, port, unitId, defaultUnitId: found.defaultUnitId, mqttHost, mqttPort, portalId, deviceInstance });
+        const read = await readDevice(params, found.service, found.registers);
+        return formatResults(`${found.description} (${found.service})`, read.results, read);
       } catch (error) {
         return errorResult(error);
       }

@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { solarRegisters } from '../registers/index.js';
-import { readDeviceRegisters } from '../transport.js';
-import { hostSchema, portSchema, unitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
+import { readDevice } from '../transport.js';
+import { hostSchema, portSchema, deviceUnitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
 import { outputSchemas } from './output_schemas.js';
 
 export function registerSolarTools(server: McpServer): void {
@@ -13,7 +13,7 @@ export function registerSolarTools(server: McpServer): void {
       inputSchema: {
         host: hostSchema,
         port: portSchema,
-        unitId: unitIdSchema.default(226).describe('Modbus unit ID for the solar charger'),
+        unitId: deviceUnitIdSchema(226, 'the solar charger'),
         ...transportInputSchema,
       },
       outputSchema: outputSchemas.readings,
@@ -21,9 +21,9 @@ export function registerSolarTools(server: McpServer): void {
     },
     async ({ host, port, unitId, transport, mqttHost, mqttPort, portalId, deviceInstance }) => {
       try {
-        const params = buildConnectionParams({ transport, host, port, unitId, mqttHost, mqttPort, portalId, deviceInstance });
-        const results = await readDeviceRegisters(params, solarRegisters.service, solarRegisters.registers);
-        return formatResults('Solar Charger Status', results);
+        const params = buildConnectionParams({ transport, host, port, unitId, defaultUnitId: 226, mqttHost, mqttPort, portalId, deviceInstance });
+        const read = await readDevice(params, solarRegisters.service, solarRegisters.registers);
+        return formatResults('Solar Charger Status', read.results, read);
       } catch (error) {
         return errorResult(error);
       }

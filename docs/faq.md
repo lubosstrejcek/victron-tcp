@@ -3,7 +3,7 @@
 <details>
 <summary><strong>What hardware do I need?</strong></summary>
 
-Any Victron GX device (Ekrano, Cerbo, Venus GX, CCGX, etc.) on the same local network. MQTT is enabled by default — no configuration needed. For Modbus TCP, enable it in the GX device settings. No cloud account or VRM portal access is required.
+Any Victron GX device (Ekrano, Cerbo, Venus GX, CCGX, etc.) on the same local network. Enable MQTT Access or Modbus TCP in the GX settings (Settings → Integrations; Settings → Services on older Venus OS). Do not assume MQTT is on: a GX can refuse port 1883 until MQTT Access is enabled. No cloud account or VRM portal access is required.
 </details>
 
 <details>
@@ -21,13 +21,13 @@ Use `victron_network_scan` to automatically scan your local network for GX devic
 <details>
 <summary><strong>What are unit IDs and how do I find them?</strong></summary>
 
-Unit IDs are Modbus addresses that identify specific devices on the GX bus. Unit ID 100 is always the system overview. Other devices get dynamically assigned IDs. Use `victron_discover` to scan all unit IDs, or check the GX device at **Settings → Services → Modbus TCP → Available services**.
+Unit IDs are Modbus addresses that identify specific devices on the GX bus. Unit ID 100 is always the system overview, and it also reaches device instance 0 of other services (a VE.Can grid meter with instance 0 answers grid registers on unit 100). Other devices get IDs from their device instance. Device tools find the unit ID themselves when you omit `unitId`; `victron_discover` lists them all, or check the GX at **Settings → Integrations → Modbus TCP → Available services**.
 </details>
 
 <details>
 <summary><strong>Should I use Modbus TCP or MQTT?</strong></summary>
 
-Both transports return identical data. **MQTT** is easier to set up — it's enabled by default, doesn't require unit IDs, and auto-discovers devices. **Modbus TCP** gives you raw register access and works with `victron_read_register` for advanced debugging. If you're unsure, run `victron_setup` — it tests both and recommends the best one.
+Both transports return identical data. **MQTT** doesn't need unit IDs and auto-discovers devices, but MQTT Access has to be enabled on the GX. **Modbus TCP** gives you raw register access and works with `victron_read_register` for advanced debugging. If you're unsure, run `victron_setup` — it tests both and recommends the best one.
 </details>
 
 <details>

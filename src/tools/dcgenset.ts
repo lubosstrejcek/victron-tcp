@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { dcgensetRegisters } from '../registers/index.js';
-import { readDeviceRegisters } from '../transport.js';
-import { hostSchema, portSchema, unitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
+import { readDevice } from '../transport.js';
+import { hostSchema, portSchema, deviceUnitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
 import { outputSchemas } from './output_schemas.js';
 
 export function registerDcgensetTools(server: McpServer): void {
@@ -13,7 +13,7 @@ export function registerDcgensetTools(server: McpServer): void {
       inputSchema: {
         host: hostSchema,
         port: portSchema,
-        unitId: unitIdSchema.default(100).describe('Modbus unit ID for the DC genset'),
+        unitId: deviceUnitIdSchema(100, 'the DC genset'),
         ...transportInputSchema,
       },
       outputSchema: outputSchemas.readings,
@@ -21,9 +21,9 @@ export function registerDcgensetTools(server: McpServer): void {
     },
     async ({ host, port, unitId, transport, mqttHost, mqttPort, portalId, deviceInstance }) => {
       try {
-        const params = buildConnectionParams({ transport, host, port, unitId, mqttHost, mqttPort, portalId, deviceInstance });
-        const results = await readDeviceRegisters(params, dcgensetRegisters.service, dcgensetRegisters.registers);
-        return formatResults('DC Genset Status', results);
+        const params = buildConnectionParams({ transport, host, port, unitId, defaultUnitId: 100, mqttHost, mqttPort, portalId, deviceInstance });
+        const read = await readDevice(params, dcgensetRegisters.service, dcgensetRegisters.registers);
+        return formatResults('DC Genset Status', read.results, read);
       } catch (error) {
         return errorResult(error);
       }

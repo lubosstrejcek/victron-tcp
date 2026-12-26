@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { inverterRegisters } from '../registers/index.js';
-import { readDeviceRegisters } from '../transport.js';
-import { hostSchema, portSchema, unitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
+import { readDevice } from '../transport.js';
+import { hostSchema, portSchema, deviceUnitIdSchema, transportInputSchema, buildConnectionParams, formatResults, errorResult, READ_ONLY_ANNOTATIONS } from './helpers.js';
 import { outputSchemas } from './output_schemas.js';
 
 export function registerInverterTools(server: McpServer): void {
@@ -13,7 +13,7 @@ export function registerInverterTools(server: McpServer): void {
       inputSchema: {
         host: hostSchema,
         port: portSchema,
-        unitId: unitIdSchema.default(232).describe('Modbus unit ID for the inverter'),
+        unitId: deviceUnitIdSchema(232, 'the inverter'),
         ...transportInputSchema,
       },
       outputSchema: outputSchemas.readings,
@@ -21,9 +21,9 @@ export function registerInverterTools(server: McpServer): void {
     },
     async ({ host, port, unitId, transport, mqttHost, mqttPort, portalId, deviceInstance }) => {
       try {
-        const params = buildConnectionParams({ transport, host, port, unitId, mqttHost, mqttPort, portalId, deviceInstance });
-        const results = await readDeviceRegisters(params, inverterRegisters.service, inverterRegisters.registers);
-        return formatResults('Inverter Status', results);
+        const params = buildConnectionParams({ transport, host, port, unitId, defaultUnitId: 232, mqttHost, mqttPort, portalId, deviceInstance });
+        const read = await readDevice(params, inverterRegisters.service, inverterRegisters.registers);
+        return formatResults('Inverter Status', read.results, read);
       } catch (error) {
         return errorResult(error);
       }

@@ -22,6 +22,8 @@ export const readingsSchema = {
     }).passthrough(),
   ),
   serviceInstance: z.union([z.number(), z.string()]).optional(),
+  /** Modbus unit ID the readings came from (Modbus transport only). */
+  unitId: z.number().optional(),
 };
 
 export const outputSchemas = {

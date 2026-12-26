@@ -4,39 +4,13 @@ import { VictronModbusClient } from '../modbus/client.js';
 import { allCategories } from '../registers/index.js';
 import { hostSchema, portSchema, unitIdSchema, requireHost, errorResult, DISCOVERY_ANNOTATIONS } from './helpers.js';
 import { config } from '../config.js';
+import { PROBE_REGISTERS, COMMON_UNIT_IDS } from '../modbus/probe.js';
 
 const deviceSchema = z.object({
   unitId: z.number(),
   service: z.string(),
   description: z.string(),
 });
-
-const PROBE_REGISTERS: Record<string, { address: number; words: number }> = {
-  'com.victronenergy.system': { address: 800, words: 6 },
-  'com.victronenergy.vebus': { address: 3, words: 1 },
-  'com.victronenergy.battery': { address: 259, words: 1 },
-  'com.victronenergy.solarcharger': { address: 771, words: 1 },
-  'com.victronenergy.pvinverter': { address: 1026, words: 1 },
-  'com.victronenergy.grid': { address: 2600, words: 1 },
-  'com.victronenergy.tank': { address: 3000, words: 1 },
-  'com.victronenergy.inverter': { address: 3100, words: 1 },
-  'com.victronenergy.genset': { address: 3200, words: 1 },
-  'com.victronenergy.temperature': { address: 3300, words: 1 },
-  'com.victronenergy.charger': { address: 2307, words: 1 },
-  'com.victronenergy.evcharger': { address: 3800, words: 1 },
-  'com.victronenergy.acload': { address: 3900, words: 1 },
-  'com.victronenergy.alternator': { address: 4100, words: 1 },
-  'com.victronenergy.dcload': { address: 4300, words: 1 },
-  'com.victronenergy.dcsystem': { address: 4400, words: 1 },
-  'com.victronenergy.multi': { address: 4500, words: 1 },
-  'com.victronenergy.dcdc': { address: 4800, words: 1 },
-  'com.victronenergy.acsystem': { address: 4900, words: 1 },
-};
-
-// Common Victron unit IDs: system=100, vebus=227-246, battery=225-226+247,
-// solar=226-240, grid=30-31, tank=20-29, temp=24-29, inverter=20-29+239-246
-// Probe these first for fast results, then fill remaining range.
-const COMMON_UNIT_IDS = [100, 247, 246, 245, 244, 239, 238, 227, 226, 225, 30, 31, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
 
 function buildScanOrder(start: number, end: number): number[] {
   const seen = new Set<number>();
@@ -86,8 +60,14 @@ export function registerDiscoverTools(server: McpServer): void {
 
         for (const unitId of scanOrder) {
           client.setUnitId(unitId);
+          // Unit IDs 100 and 0 reach device instance 0 of every service (the
+          // system service, but also e.g. a grid meter with instance 0), so
+          // probe them for all services instead of stopping at the first hit.
+          const instanceZero = unitId === 100 || unitId === 0;
 
           for (const [service, probe] of Object.entries(PROBE_REGISTERS)) {
+            // Unit 0 mirrors unit 100; don't list the same device twice.
+            if (unitId === 0 && found.some(d => d.unitId === 100 && d.service === service)) continue;
             try {
               await client.readRawRegisters(probe.address, probe.words);
               const category = allCategories.find(c => c.service === service);
@@ -96,7 +76,7 @@ export function registerDiscoverTools(server: McpServer): void {
                 service,
                 description: category?.description ?? service,
               });
-              break;
+              if (!instanceZero) break;
             } catch {
               // Not available at this unit ID
             }

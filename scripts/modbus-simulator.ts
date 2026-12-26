@@ -182,14 +182,15 @@ function encodeRaw(value: number, dataType: string, words: number): number[] {
   }
 }
 
-function buildUnitRegisters(): UnitRegisters {
+function buildUnitRegisters(unitOverrides: Record<string, number> = {}): UnitRegisters {
   const unitRegisters: UnitRegisters = new Map();
 
   for (const cat of allCategories) {
-    if (!unitRegisters.has(cat.defaultUnitId)) {
-      unitRegisters.set(cat.defaultUnitId, new Map());
+    const unitId = unitOverrides[cat.service] ?? cat.defaultUnitId;
+    if (!unitRegisters.has(unitId)) {
+      unitRegisters.set(unitId, new Map());
     }
-    const regs = unitRegisters.get(cat.defaultUnitId)!;
+    const regs = unitRegisters.get(unitId)!;
 
     for (const reg of cat.registers) {
       const encoded = encodeValue(reg);
@@ -209,9 +210,18 @@ function handleReadHoldingRegisters(
   unitId: number,
   startAddr: number,
   quantity: number,
+  strict = false,
 ): Buffer | null {
   const regs = unitRegisters.get(unitId);
   if (!regs) return null;
+
+  // Like a GX: a unit that has none of the requested registers (no device of
+  // that service at this unit ID) answers with an exception, not zeros.
+  if (strict) {
+    let any = false;
+    for (let i = 0; i < quantity && !any; i++) any = regs.has(startAddr + i);
+    if (!any) return null;
+  }
 
   const data = Buffer.alloc(quantity * 2);
   for (let i = 0; i < quantity; i++) {
@@ -265,8 +275,15 @@ export interface SimulatorServer {
   stop: () => Promise<void>;
 }
 
-export function createSimulatorServer(port: number): Promise<SimulatorServer> {
-  const unitRegisters = buildUnitRegisters();
+export interface SimulatorOptions {
+  /** Serve a category on another unit ID than its default, e.g. a grid meter on 100 as on a GX with a VE.Can meter (instance 0). */
+  unitOverrides?: Record<string, number>;
+  /** Answer a read of only undefined addresses with an exception, as a GX does, instead of zeros. */
+  strictAddresses?: boolean;
+}
+
+export function createSimulatorServer(port: number, options: SimulatorOptions = {}): Promise<SimulatorServer> {
+  const unitRegisters = buildUnitRegisters(options.unitOverrides);
 
   const sockets = new Set<net.Socket>();
 
@@ -301,7 +318,7 @@ export function createSimulatorServer(port: number): Promise<SimulatorServer> {
             continue;
           }
 
-          const data = handleReadHoldingRegisters(unitRegisters, unitId, startAddr, quantity);
+          const data = handleReadHoldingRegisters(unitRegisters, unitId, startAddr, quantity, options.strictAddresses);
           if (!data) {
             socket.write(buildModbusException(transactionId, unitId, functionCode, 0x02));
             continue;
