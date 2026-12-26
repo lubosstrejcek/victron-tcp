@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-26
+
 ### Fixed
 - **Device tools find the device when `unitId` is omitted.** The tool defaults
   (grid 30, PV inverter 31, …) often do not match a real GX: on an Ekrano GX the
